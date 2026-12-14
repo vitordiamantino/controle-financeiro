@@ -1,0 +1,56 @@
+package com.vitordiamantino.financeiro.config;
+
+import java.io.IOException;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+/**
+ * Limite de tentativas nas rotas abertas (login, cadastro e demo), por IP, para frear força bruta e criação de contas
+ * em massa.
+ */
+// ponytail: janela fixa de 1 minuto em memória, vale por instância. Com mais de uma instância, Bucket4j + Redis.
+@Component
+class RateLimitFilter extends OncePerRequestFilter {
+
+	static final int LIMITE_POR_MINUTO = 20;
+
+	private final Map<String, Integer> tentativas = new ConcurrentHashMap<>();
+	private volatile long minutoAtual;
+
+	@Override
+	protected boolean shouldNotFilter(HttpServletRequest request) {
+		String rota = request.getRequestURI();
+		return !"POST".equals(request.getMethod()) || !(rota.equals("/api/auth/login")
+				|| rota.equals("/api/auth/cadastro") || rota.equals("/api/auth/demo"));
+	}
+
+	@Override
+	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+			throws ServletException, IOException {
+		long minuto = System.currentTimeMillis() / 60_000;
+		if (minuto != minutoAtual) {
+			tentativas.clear();
+			minutoAtual = minuto;
+		}
+		if (tentativas.merge(request.getRemoteAddr(), 1, Integer::sum) > LIMITE_POR_MINUTO) {
+			response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+			response.setHeader("Retry-After", "60");
+			response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+			response.setCharacterEncoding("UTF-8");
+			response.getWriter()
+				.write("{\"status\":429,\"title\":\"Too Many Requests\",\"detail\":\"Muitas tentativas. Aguarde um minuto.\"}");
+			return;
+		}
+		chain.doFilter(request, response);
+	}
+}
