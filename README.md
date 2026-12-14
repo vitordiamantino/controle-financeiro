@@ -28,7 +28,7 @@ meses de lançamentos, que é apagada sozinha em 24 horas. Não precisa de cadas
 | Camada | Tecnologia |
 |---|---|
 | API | Java 21, Spring Boot 4, Spring Security, Spring Data JPA, JdbcClient, Flyway |
-| Banco | PostgreSQL 17 |
+| Banco | PostgreSQL 18 |
 | Front | React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query, React Router, Recharts |
 | Testes | JUnit 5, Testcontainers, MockMvc, Vitest, Playwright |
 | Qualidade | Biome, Knip, commitlint, GitHub Actions, Dependabot |
@@ -87,7 +87,7 @@ As migrações rodam sozinhas na subida da API. Para subir a API em contêiner e
 ## Testes
 
 ```bash
-cd api && ./mvnw verify          # 24 testes; o Testcontainers sobe um Postgres real
+cd api && ./mvnw verify          # 25 testes; o Testcontainers sobe um Postgres real
 cd web && npm test               # formatadores e máscara de moeda
 cd web && npm run e2e            # Playwright: demo, novo lançamento, saldo do painel muda
 ```
