@@ -3,6 +3,9 @@ package com.vitordiamantino.financeiro.config;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -19,6 +22,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @RestControllerAdvice
 class ErrosHandler extends ResponseEntityExceptionHandler {
 
+	private static final Logger log = LoggerFactory.getLogger(ErrosHandler.class);
+
 	@Override
 	protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
 			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
@@ -34,5 +39,12 @@ class ErrosHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	ProblemDetail conflito() {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Já existe um registro igual ou ele está em uso");
+	}
+
+	// O que ninguém previu também sai como Problem Details: a causa vai para o log, nunca para a resposta.
+	@ExceptionHandler(Exception.class)
+	ProblemDetail inesperado(Exception ex) {
+		log.error("Erro não tratado", ex);
+		return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Algo deu errado. Tente de novo.");
 	}
 }

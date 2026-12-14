@@ -2,6 +2,7 @@ package com.vitordiamantino.financeiro;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import com.vitordiamantino.financeiro.auth.Usuario;
@@ -20,6 +21,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -53,6 +55,9 @@ class ApiSegurancaTest {
 
 	@Autowired
 	TransacaoRepository transacoes;
+
+	@Autowired
+	JdbcClient jdbc;
 
 	@Test
 	void semSessaoRespondeNaoAutorizado() throws Exception {
@@ -207,6 +212,58 @@ class ApiSegurancaTest {
 		// A conta demo tinha lançamentos com categoria: o banco apaga tudo em cascata.
 		assertThat(transacoes.count()).isLessThan(antes);
 		assertThat(sessao.isInvalid()).isTrue();
+	}
+
+	@Test
+	void orcamentoNaoAceitaCategoriaDeOutroUsuario() throws Exception {
+		Usuario ana = novoUsuario();
+		Usuario bruno = novoUsuario();
+		Categoria mercadoDaAna = categorias.save(new Categoria(ana.getId(), "Mercado", TipoCategoria.DESPESA));
+
+		mvc.perform(put("/api/orcamentos").with(logado(bruno))
+			.with(csrf())
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("{\"categoriaId\":%d,\"mes\":\"2026-12\",\"limite\":100.00}".formatted(mercadoDaAna.getId())))
+			.andExpect(status().isUnprocessableEntity());
+	}
+
+	// Sem o limite de ano, "-9999-01" fazia a série de meses do painel não terminar e prendia todas as conexões.
+	@Test
+	void mesOuDataForaDoIntervaloEhErroDoCliente() throws Exception {
+		Usuario ana = novoUsuario();
+		Categoria mercado = categorias.save(new Categoria(ana.getId(), "Mercado", TipoCategoria.DESPESA));
+
+		for (String mes : List.of("-9999-01", "+999999999-12", "1899-12", "2101-01")) {
+			for (String rota : List.of("/api/dashboard", "/api/transacoes", "/api/orcamentos")) {
+				mvc.perform(get(rota).param("mes", mes).with(logado(ana))).andExpect(status().isBadRequest());
+			}
+			mvc.perform(put("/api/orcamentos").with(logado(ana))
+				.with(csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"categoriaId\":%d,\"mes\":\"%s\",\"limite\":100.00}".formatted(mercado.getId(), mes)))
+				.andExpect(status().isBadRequest());
+		}
+		mvc.perform(post("/api/transacoes").with(logado(ana))
+			.with(csrf())
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("{\"categoriaId\":%d,\"data\":\"-9999-01-01\",\"valor\":1.00,\"descricao\":\"x\"}"
+				.formatted(mercado.getId())))
+			.andExpect(status().isBadRequest());
+		// As bordas do intervalo continuam valendo.
+		mvc.perform(get("/api/dashboard").param("mes", "1900-01").with(logado(ana))).andExpect(status().isOk());
+		mvc.perform(get("/api/dashboard").param("mes", "2100-12").with(logado(ana))).andExpect(status().isOk());
+	}
+
+	@Test
+	void paginaAbsurdaDevolveListaVaziaEmVezDeErro() throws Exception {
+		mvc.perform(get("/api/transacoes?pagina=2147483647&tamanho=100").with(logado(novoUsuario())))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.itens", hasSize(0)));
+	}
+
+	@Test
+	void todaConsultaTemTempoLimiteNoBanco() {
+		assertThat(jdbc.sql("SHOW statement_timeout").query(String.class).single()).isEqualTo("5s");
 	}
 
 	private Usuario novoUsuario() {

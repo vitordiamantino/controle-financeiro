@@ -6,6 +6,7 @@ import java.time.YearMonth;
 import java.util.List;
 
 import com.vitordiamantino.financeiro.auth.UsuarioLogado;
+import com.vitordiamantino.financeiro.config.Periodo;
 import com.vitordiamantino.financeiro.categoria.Categoria;
 import com.vitordiamantino.financeiro.categoria.CategoriaRepository;
 import com.vitordiamantino.financeiro.categoria.TipoCategoria;
@@ -54,7 +55,7 @@ class OrcamentoController {
 	@GetMapping
 	List<OrcamentoRealizado> listar(@RequestParam(required = false) YearMonth mes,
 			@AuthenticationPrincipal UsuarioLogado usuario) {
-		return dashboard.orcamentos(usuario.id(), mes != null ? mes : YearMonth.now());
+		return dashboard.orcamentos(usuario.id(), Periodo.mes(mes));
 	}
 
 	/** Define o limite da categoria no mês: cria se não existe, atualiza se existe (um por categoria e mês). */
@@ -65,7 +66,7 @@ class OrcamentoController {
 			.filter(c -> c.getTipo() == TipoCategoria.DESPESA)
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
 					"Escolha uma categoria de despesa"));
-		LocalDate inicio = dados.mes().atDay(1);
+		LocalDate inicio = Periodo.mes(dados.mes()).atDay(1);
 		Orcamento orcamento = orcamentos.findByUsuarioIdAndCategoriaIdAndMes(usuario.id(), categoria.getId(), inicio)
 			.orElseGet(() -> new Orcamento(usuario.id(), categoria, inicio, dados.limite()));
 		orcamento.setLimite(dados.limite());

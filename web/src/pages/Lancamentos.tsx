@@ -341,7 +341,14 @@ function Formulario({
           </select>
         </Campo>
         <Campo rotulo="Data" erro={campos.data}>
-          <input className={entrada} type="date" value={data} onChange={(e) => setData(e.target.value)} />
+          <input
+            className={entrada}
+            type="date"
+            min="1900-01-01"
+            max="2100-12-31"
+            value={data}
+            onChange={(e) => setData(e.target.value)}
+          />
         </Campo>
       </div>
       {doTipo.length === 0 && (
