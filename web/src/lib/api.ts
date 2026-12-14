@@ -105,7 +105,10 @@ export async function api<T>(caminho: string, opcoes: { metodo?: string; corpo?:
   if (resposta.status === 204) return undefined as T
   const json = await resposta.json().catch(() => null)
   if (!resposta.ok) {
-    throw new ErroApi(json?.detail ?? 'Algo deu errado. Tente de novo.', resposta.status, json?.campos)
+    // O 429 pode vir do firewall da Vercel, que não manda `detail`.
+    const reserva =
+      resposta.status === 429 ? 'Muitas tentativas. Aguarde um minuto.' : 'Algo deu errado. Tente de novo.'
+    throw new ErroApi(json?.detail ?? reserva, resposta.status, json?.campos)
   }
   return json as T
 }
