@@ -34,6 +34,18 @@ class RateLimitFilter extends OncePerRequestFilter {
 				|| rota.equals("/api/auth/cadastro") || rota.equals("/api/auth/demo"));
 	}
 
+	/**
+	 * Quem está do outro lado. No Render a conexão chega de um proxy da Cloudflare, que muda a cada pedido; o IP de quem
+	 * conectou vem em CF-Connecting-IP, que a Cloudflare sobrescreve se o cliente tentar mandar. Sem o cabeçalho (máquina
+	 * local), vale o endereço da conexão.
+	 */
+	// ponytail: quem entra pelo site divide o contador do IP de saída da Vercel. Se bloquear visitante de verdade,
+	// repassar o IP do visitante num cabeçalho assinado pela Vercel.
+	private static String cliente(HttpServletRequest request) {
+		String ip = request.getHeader("CF-Connecting-IP");
+		return ip != null ? ip : request.getRemoteAddr();
+	}
+
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
@@ -42,7 +54,7 @@ class RateLimitFilter extends OncePerRequestFilter {
 			tentativas.clear();
 			minutoAtual = minuto;
 		}
-		if (tentativas.merge(request.getRemoteAddr(), 1, Integer::sum) > LIMITE_POR_MINUTO) {
+		if (tentativas.merge(cliente(request), 1, Integer::sum) > LIMITE_POR_MINUTO) {
 			response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
 			response.setHeader("Retry-After", "60");
 			response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
