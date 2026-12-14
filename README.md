@@ -4,6 +4,9 @@ Aplicativo web para lançar receitas e despesas, definir um limite mensal por ca
 o dinheiro foi. Projeto de portfólio: o objetivo é mostrar um CRUD completo sobre banco relacional, com os cálculos
 feitos em SQL, autenticação por sessão e testes contra um Postgres de verdade.
 
+**Demo no ar:** https://controle-financeiro-olive-six.vercel.app (a hospedagem é gratuita; a primeira visita pode
+levar alguns segundos enquanto a API acorda).
+
 ![Painel do Tostão: saldo do mês, receitas e despesas de 12 meses, saldo acumulado, gasto por categoria e orçamentos](docs/painel.png)
 
 Quem abre a tela de entrada pode clicar em **Testar com dados fictícios**: a API cria uma conta descartável com 12
@@ -53,6 +56,11 @@ existe. Há teste cobrindo leitura, edição, exclusão e uso de categoria alhei
 token em `localStorage`. O front chama `/api/*` na mesma origem (proxy do Vite em desenvolvimento, rewrite da
 Vercel em produção), o que dispensa CORS e evita o bloqueio de cookie de terceiros do Safari. Escritas levam o
 token de CSRF no cabeçalho `X-XSRF-TOKEN`. No login o id da sessão é trocado, contra fixação de sessão.
+
+**Limite de tentativas em duas camadas.** Login, cadastro e conta de demonstração aceitam 20 pedidos por minuto
+por IP. Quem entra pelo site é contado no firewall da Vercel, que enxerga o IP do visitante; quem chama a API
+direto é contado na própria API, pelo `CF-Connecting-IP` que a Cloudflare do Render preenche. Um contador só na
+API não bastava: pelo site, cada pedido chegava por um IP de saída diferente. Medido em produção nos dois caminhos.
 
 **O esquema é do Flyway.** O Hibernate roda com `ddl-auto=validate`: se a entidade e a migração divergirem, a
 aplicação não sobe. As regras que protegem o dado estão no banco: chaves estrangeiras, `UNIQUE (usuario_id,
