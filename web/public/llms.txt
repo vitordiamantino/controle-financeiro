@@ -1,0 +1,21 @@
+# Tostão
+
+> Aplicativo web de controle financeiro pessoal com dashboard. Projeto de portfólio de Vitor Diamantino, sem fins comerciais, com conta de demonstração preenchida com dados fictícios.
+
+O usuário cadastra categorias de receita e de despesa, registra lançamentos, define um limite mensal por categoria e acompanha o resultado em um painel: saldo do mês e variação contra o mês anterior, taxa de poupança, gasto por categoria, evolução de 12 meses com saldo acumulado e orçamento contra realizado.
+
+A interface é uma aplicação React de página única e precisa de JavaScript. As telas internas pedem sessão; quem quiser só ver funcionando usa o botão "Testar com dados fictícios" na tela de entrada.
+
+## Páginas públicas
+
+- [Entrar](/entrar): entrada, cadastro e acesso à conta de demonstração
+- [Política de Privacidade](/privacidade): quais dados são guardados e como apagar a conta
+- [Termos de uso](/termos): uso aceitável e ausência de garantias
+
+## Como foi construído
+
+- API em Java 21 e Spring Boot, com PostgreSQL, migrações Flyway e valores em NUMERIC(14,2)
+- Agregações do dashboard escritas em SQL (SUM com FILTER, funções de janela e generate_series)
+- Sessão em cookie HttpOnly com proteção contra CSRF; cada consulta filtra pelo usuário autenticado
+- Front em React, TypeScript, Tailwind CSS e Recharts
+- [Código-fonte e documentação](https://github.com/vitordiamantino/controle-financeiro)
