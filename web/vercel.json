@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://controle-financeiro-api.onrender.com/api/:path*" },
+    { "source": "/api/:path*", "destination": "https://controle-financeiro-api-7ie5.onrender.com/api/:path*" },
     { "source": "/(entrar|lancamentos|orcamentos|categorias|privacidade|termos)", "destination": "/index.html" }
   ],
   "headers": [

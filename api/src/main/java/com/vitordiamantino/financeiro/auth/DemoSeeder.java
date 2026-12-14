@@ -15,8 +15,8 @@ import com.vitordiamantino.financeiro.categoria.TipoCategoria;
 import com.vitordiamantino.financeiro.orcamento.Orcamento;
 import com.vitordiamantino.financeiro.orcamento.OrcamentoRepository;
 import com.vitordiamantino.financeiro.transacao.Transacao;
-import com.vitordiamantino.financeiro.transacao.TransacaoRepository;
 
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -31,15 +31,15 @@ public class DemoSeeder {
 
 	private final UsuarioRepository usuarios;
 	private final CategoriaRepository categorias;
-	private final TransacaoRepository transacoes;
+	private final JdbcTemplate jdbc;
 	private final OrcamentoRepository orcamentos;
 	private final PasswordEncoder encoder;
 
-	DemoSeeder(UsuarioRepository usuarios, CategoriaRepository categorias, TransacaoRepository transacoes,
+	DemoSeeder(UsuarioRepository usuarios, CategoriaRepository categorias, JdbcTemplate jdbc,
 			OrcamentoRepository orcamentos, PasswordEncoder encoder) {
 		this.usuarios = usuarios;
 		this.categorias = categorias;
-		this.transacoes = transacoes;
+		this.jdbc = jdbc;
 		this.orcamentos = orcamentos;
 		this.encoder = encoder;
 	}
@@ -92,7 +92,16 @@ public class DemoSeeder {
 			}
 			variavel(lista, uid, saude, mes, ultimoDia, sorteio, sorteio.nextInt(2), 90, 260, "Farmácia");
 		}
-		transacoes.saveAll(lista);
+		// Um lote só, na mesma transação: com chave IDENTITY o Hibernate manda um INSERT por lançamento, e cada ida ao
+		// banco pesa quando a API e o banco ficam em regiões diferentes.
+		jdbc.batchUpdate("INSERT INTO transacao (usuario_id, categoria_id, data, valor, descricao) VALUES (?, ?, ?, ?, ?)",
+				lista, lista.size(), (ps, t) -> {
+					ps.setLong(1, uid);
+					ps.setLong(2, t.getCategoria().getId());
+					ps.setObject(3, t.getData());
+					ps.setBigDecimal(4, t.getValor());
+					ps.setString(5, t.getDescricao());
+				});
 
 		LocalDate inicio = mesAtual.atDay(1);
 		// O limite de lazer fica abaixo do gasto de propósito, para a demonstração mostrar um orçamento estourado.

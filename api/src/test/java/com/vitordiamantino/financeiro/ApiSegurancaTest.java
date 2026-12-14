@@ -14,6 +14,10 @@ import com.vitordiamantino.financeiro.categoria.TipoCategoria;
 import com.vitordiamantino.financeiro.transacao.Transacao;
 import com.vitordiamantino.financeiro.transacao.TransacaoRepository;
 
+import jakarta.persistence.EntityManagerFactory;
+
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,6 +62,9 @@ class ApiSegurancaTest {
 
 	@Autowired
 	JdbcClient jdbc;
+
+	@Autowired
+	EntityManagerFactory fabrica;
 
 	@Test
 	void semSessaoRespondeNaoAutorizado() throws Exception {
@@ -195,6 +202,22 @@ class ApiSegurancaTest {
 			.andExpect(jsonPath("$.evolucao[0].receitas", greaterThan(0.0)))
 			.andExpect(jsonPath("$.orcamentos", hasSize(3)));
 		mvc.perform(get("/api/orcamentos").session(sessao)).andExpect(jsonPath("$", hasSize(3)));
+	}
+
+	// Um INSERT por lançamento levou 52 s em produção, com a API e o banco em regiões diferentes.
+	@Test
+	void contaDeDemonstracaoGravaOsLancamentosEmLote() throws Exception {
+		Statistics estatisticas = fabrica.unwrap(SessionFactory.class).getStatistics();
+		estatisticas.setStatisticsEnabled(true);
+		estatisticas.clear();
+		try {
+			mvc.perform(post("/api/auth/demo").with(csrf())).andExpect(status().isCreated());
+
+			assertThat(estatisticas.getPrepareStatementCount()).isLessThan(30);
+		}
+		finally {
+			estatisticas.setStatisticsEnabled(false);
+		}
 	}
 
 	@Test
